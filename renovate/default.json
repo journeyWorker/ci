@@ -78,7 +78,7 @@
       "groupName": "github actions"
     },
     {
-      "description": "calls of the KantoRegion/ci workflows and actions follow its default branch by digest",
+      "description": "calls of the KantoRegion/ci workflows and actions follow its release tags: the call pins the tag's commit SHA with a `# vX.Y.Z` comment; untagged main commits never propagate",
       "matchManagers": [
         "github-actions"
       ],
@@ -86,6 +86,14 @@
         "KantoRegion/ci"
       ],
       "pinDigests": true
+    },
+    {
+      "description": "new releases of the shared CI and the packs wait a day; early repositories set minimumReleaseAge to null in their own renovate.json and take them first",
+      "matchPackageNames": [
+        "KantoRegion/ci",
+        "@kantoregion/pack-*"
+      ],
+      "minimumReleaseAge": "1 day"
     },
     {
       "description": "Rust toolchain: the packages",
