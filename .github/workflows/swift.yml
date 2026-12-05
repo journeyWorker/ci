@@ -22,6 +22,11 @@ on:
         required: false
         type: string
         default: ""
+      xcodebuild-destination:
+        description: The `-destination` of the optional xcodebuild step.
+        required: false
+        type: string
+        default: generic/platform=iOS Simulator
 
 permissions:
   contents: read
@@ -102,11 +107,11 @@ jobs:
 
       - name: swift build
         if: steps.skip.outputs.tested != 'true'
-        run: swift build
+        run: swift build --force-resolved-versions
 
       - name: swift test
         if: steps.skip.outputs.tested != 'true'
-        run: swift test
+        run: swift test --force-resolved-versions
 
       - name: Set up bun for the pack
         if: steps.skip.outputs.tested != 'true'
@@ -137,13 +142,14 @@ jobs:
         if: steps.skip.outputs.tested != 'true' && inputs.xcodebuild-scheme != ''
         env:
           SCHEME: ${{ inputs.xcodebuild-scheme }}
+          DESTINATION: ${{ inputs.xcodebuild-destination }}
         run: |
           set -euo pipefail
           if [ -f project.yml ]; then
             command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
             xcodegen generate
           fi
-          xcodebuild build -scheme "$SCHEME" CODE_SIGNING_ALLOWED=NO
+          xcodebuild build -scheme "$SCHEME" -destination "$DESTINATION" CODE_SIGNING_ALLOWED=NO
 
       - name: Record the tested tree
         if: steps.skip.outputs.tested != 'true'

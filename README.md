@@ -51,7 +51,7 @@ jobs:
 | `rust.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`), `features`(clippy, nextest, doc test에 더할 feature 목록) |
 | `ts.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`) |
 | `flutter.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`), `codegen`(true/false, 기본 false) |
-| `swift.yml` | `runs-on`, `cache`, `package-path`(기본 `.`), `xcodebuild-scheme`(기본 비어 있음. 값이 있으면 XcodeGen으로 생성한 뒤 `xcodebuild build`) |
+| `swift.yml` | `runs-on`, `cache`, `package-path`(기본 `.`), `xcodebuild-scheme`(기본 비어 있음. 값이 있으면 XcodeGen으로 생성한 뒤 `xcodebuild build`), `xcodebuild-destination`(기본 `generic/platform=iOS Simulator`) |
 
 workflow가 읽는 설정 파일은 모두 `working-directory`(Swift는 `package-path`) 안에 있다.
 
