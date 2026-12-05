@@ -1,0 +1,69 @@
+name: TypeScript
+
+# STD-CI: the TypeScript checks of the stack standard. The repository's `check` script is the entry (typecheck, lint,
+# format, pack-effect-ts, tests). Call it by commit SHA; see README.md.
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner labels as a JSON array string, e.g. ["ubuntu-24.04"]. No default: the caller names its runner.'
+        required: true
+        type: string
+      cache:
+        description: "`node` (the runner's own bun and package cache) or `github` (GitHub Actions cache)."
+        required: true
+        type: string
+      working-directory:
+        description: Directory of the package.json that pins `packageManager` and holds bun.lock.
+        required: false
+        type: string
+        default: .
+    secrets:
+      NPM_TOKEN:
+        description: Token for the private npm scope, read by the repository's bunfig.toml as ${NPM_TOKEN}. Leave out for public packages only.
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ts:
+    name: ts
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Skip a tree a pull request already tested
+        id: skip
+        uses: KantoRegion/ci/actions/skip-tested-tree@a3210d97e67323a2f8a68452f24370c823084d37
+        with:
+          scope: ts-${{ inputs.working-directory }}
+
+      - name: Set up bun
+        if: steps.skip.outputs.tested != 'true'
+        uses: KantoRegion/ci/actions/setup-bun@a3210d97e67323a2f8a68452f24370c823084d37
+        with:
+          cache: ${{ inputs.cache }}
+          working-directory: ${{ inputs.working-directory }}
+
+      - name: bun install
+        if: steps.skip.outputs.tested != 'true'
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: bun install --frozen-lockfile
+
+      - name: bun run check
+        if: steps.skip.outputs.tested != 'true'
+        run: bun run check
+
+      - name: Record the tested tree
+        if: steps.skip.outputs.tested != 'true'
+        uses: KantoRegion/ci/actions/skip-tested-tree@a3210d97e67323a2f8a68452f24370c823084d37
+        with:
+          mode: record
+          scope: ts-${{ inputs.working-directory }}

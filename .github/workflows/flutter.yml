@@ -1,0 +1,87 @@
+name: Flutter
+
+# STD-CI: the Flutter checks of the stack standard. Call it by commit SHA; see README.md.
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner labels as a JSON array string, e.g. ["ubuntu-24.04"]. No default: the caller names its runner.'
+        required: true
+        type: string
+      cache:
+        description: "`node` (the runner's own SDK, Pub and Gradle caches) or `github` (flutter-action cache)."
+        required: true
+        type: string
+      working-directory:
+        description: Directory of the Flutter (pub workspace) root, with mise.toml and pubspec.lock.
+        required: false
+        type: string
+        default: .
+      codegen:
+        description: Run build_runner and require that it leaves no difference.
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  flutter:
+    name: flutter
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Skip a tree a pull request already tested
+        id: skip
+        uses: KantoRegion/ci/actions/skip-tested-tree@a3210d97e67323a2f8a68452f24370c823084d37
+        with:
+          scope: flutter-${{ inputs.working-directory }}
+
+      - name: Set up Flutter
+        if: steps.skip.outputs.tested != 'true'
+        uses: KantoRegion/ci/actions/setup-flutter@a3210d97e67323a2f8a68452f24370c823084d37
+        with:
+          cache: ${{ inputs.cache }}
+          working-directory: ${{ inputs.working-directory }}
+
+      - name: flutter pub get
+        if: steps.skip.outputs.tested != 'true'
+        run: flutter pub get --enforce-lockfile
+
+      - name: Code generation leaves no difference
+        if: steps.skip.outputs.tested != 'true' && inputs.codegen
+        run: |
+          set -euo pipefail
+          dart run build_runner build --delete-conflicting-outputs
+          if [ -n "$(git status --porcelain -- .)" ]; then
+            git status --short -- .
+            echo "::error::code generation changed files: run build_runner and commit the result" >&2
+            exit 1
+          fi
+
+      - name: dart format
+        if: steps.skip.outputs.tested != 'true'
+        run: dart format --set-exit-if-changed .
+
+      # The pack-flutter analyzer plugin runs here, through the repository's analysis_options.yaml.
+      - name: flutter analyze
+        if: steps.skip.outputs.tested != 'true'
+        run: flutter analyze
+
+      - name: flutter test
+        if: steps.skip.outputs.tested != 'true'
+        run: flutter test
+
+      - name: Record the tested tree
+        if: steps.skip.outputs.tested != 'true'
+        uses: KantoRegion/ci/actions/skip-tested-tree@a3210d97e67323a2f8a68452f24370c823084d37
+        with:
+          mode: record
+          scope: flutter-${{ inputs.working-directory }}
