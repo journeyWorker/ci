@@ -101,8 +101,7 @@ workflow가 읽는 설정 파일은 모두 `working-directory`(Swift는 `package
 - `main`은 PR로만 바꾼다. 브랜치 보호에서 PR과 리뷰 승인을 필수로 둔다. `CODEOWNERS`가 `* @KantoRegion/human`이므로 `@KantoRegion/human`의 승인이 필요하다.
 - 공개 저장소이므로 PR에 호스트 이름, 러너 라벨 기본값, 내부 경로, 비밀을 넣지 않는다. 사내 값은 호출하는 저장소의 입력이나 러너 이미지의 환경 변수로 받는다.
 - 외부 action은 전체 커밋 SHA와 `# vX.Y.Z` 주석으로 고정한다. 모든 job에 `timeout-minutes`를, 모든 workflow에 최소 `permissions`를 둔다.
-- 자체 검사(`.github/workflows/self-test.yml`)는 GitHub-hosted 러너에서 돈다. actionlint, gitleaks, `scripts/check-policy.sh`, 각 composite action의 동작, 그리고 `fixtures/`의 최소 프로젝트에 각 재사용 workflow를 `cache: github`로 부르는 호출을 확인한다. 모두 통과해야 머지한다.
-- `gitleaks/gitleaks-action`은 조직 저장소에서 `GITLEAKS_LICENSE` 비밀이 필요하다. 저장소 또는 org 비밀로 등록한다.
+- 자체 검사(`.github/workflows/self-test.yml`)는 GitHub-hosted 러너에서 돈다. actionlint, gitleaks(릴리스 바이너리), `scripts/check-policy.sh`, 각 composite action의 동작, 그리고 `fixtures/`의 최소 프로젝트에 각 재사용 workflow를 `cache: github`로 부르는 호출을 확인한다. 모두 통과해야 머지한다.
 - 재사용 workflow는 같은 저장소의 composite action을 커밋 SHA로 부른다. action 파일은 자기 커밋의 SHA를 알 수 없으므로 두 단계로 바꾼다.
   1. `actions/` 아래를 바꾸는 PR을 머지한다.
   2. 머지된 커밋 SHA로 `.github/workflows/*.yml`의 `KantoRegion/ci/actions/...@<SHA>`를 올리는 PR을 낸다.
