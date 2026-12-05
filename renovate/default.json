@@ -19,9 +19,20 @@
   },
   "packageRules": [
     {
-      "description": "minor, patch, pin and digest updates merge by themselves once CI passes; major updates are read by a person",
+      "description": "minor, patch, pin and digest updates of stable (>=1.0) versions merge by themselves once CI passes; 0.x minors can break (SemVer item 4) and wait for a person, as do majors",
       "matchUpdateTypes": [
         "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "automerge": true,
+      "matchCurrentVersion": "!/^0/"
+    },
+    {
+      "description": "0.x patch, pin and digest updates also merge by themselves; a 0.x minor waits for a person",
+      "matchCurrentVersion": "/^0/",
+      "matchUpdateTypes": [
         "patch",
         "pin",
         "digest"
