@@ -1,0 +1,97 @@
+name: Skip a tree that a pull request already tested
+description: >-
+  Two calls around a job's checks, after actions/checkout. `mode: check` (the first step) answers `tested=true` on a
+  push to the default branch when a green pull request run of this same workflow file already checked the same tree
+  (git tree of HEAD): the job then skips its remaining steps. `mode: record` (the last step, on success) uploads the
+  marker `tested-<scope>-<tree>` from a pull request run. An answer that cannot be read is `tested=false`: the checks
+  run. The caller needs `actions: read`.
+
+inputs:
+  mode:
+    description: "`check` or `record`."
+    required: false
+    default: check
+  scope:
+    description: Names the job in the marker, so two jobs of one workflow (or two directories) do not vouch for each other.
+    required: true
+  token:
+    description: "Token that reads the repository's artifacts and runs (`actions: read`)."
+    required: false
+    default: "${{ github.token }}"
+
+outputs:
+  tested:
+    description: "`true` when a green pull request run already tested this tree (`check` only)."
+    value: ${{ steps.check.outputs.tested }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check the mode
+      if: inputs.mode != 'check' && inputs.mode != 'record'
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+      run: |
+        echo "::error::mode must be 'check' or 'record', got '$MODE'" >&2
+        exit 1
+
+    - name: Ask for the record of this tree
+      id: check
+      if: inputs.mode == 'check'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        EVENT: ${{ github.event_name }}
+        REF: ${{ github.ref }}
+        DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
+        WORKFLOW_REF: ${{ github.workflow_ref }}
+        SCOPE: ${{ inputs.scope }}
+      run: |
+        set -uo pipefail
+        out() { echo "tested=$1" >> "$GITHUB_OUTPUT"; echo "tested=$1 ($2)"; exit 0; }
+        [ "$EVENT" = push ] && [ "$REF" = "$DEFAULT_REF" ] || out false "only a push to the default branch can skip"
+        tree=$(git rev-parse 'HEAD^{tree}') || out false "no tree: run actions/checkout first"
+        scope=$(printf %s "$SCOPE" | tr -c 'A-Za-z0-9._\n-' '-')
+        # `owner/repo/.github/workflows/x.yml@ref` -> `.github/workflows/x.yml`: the run that recorded must be this workflow file.
+        path=${WORKFLOW_REF#"$REPO"/}
+        export WORKFLOW_PATH=${path%%@*}
+        ids=$(gh api "repos/$REPO/actions/artifacts?name=tested-$scope-$tree&per_page=100" \
+          --jq '.artifacts[] | select(.expired | not) | .workflow_run.id') || out false "artifact list unreadable"
+        for id in $ids; do
+          ok=$(gh api "repos/$REPO/actions/runs/$id" --jq '
+            select(.event == "pull_request"
+              and .status == "completed"
+              and .conclusion == "success"
+              and .repository.full_name == env.REPO
+              and .head_repository.full_name == env.REPO
+              and (.path | split("@")[0]) == env.WORKFLOW_PATH)
+            | "yes"') || continue
+          [ "$ok" = yes ] && out true "tree $tree was tested by run $id"
+        done
+        out false "no green pull request run recorded tree $tree"
+
+    - name: Write the record
+      id: record
+      if: inputs.mode == 'record' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        SCOPE: ${{ inputs.scope }}
+        RUN_ID: ${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        tree=$(git rev-parse 'HEAD^{tree}')
+        scope=$(printf %s "$SCOPE" | tr -c 'A-Za-z0-9._\n-' '-')
+        printf '{"tree":"%s","run":%s}\n' "$tree" "$RUN_ID" > "$RUNNER_TEMP/tested.json"
+        echo "name=tested-$scope-$tree" >> "$GITHUB_OUTPUT"
+
+    - name: Upload the record
+      if: inputs.mode == 'record' && github.event_name == 'pull_request'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ steps.record.outputs.name }}
+        path: ${{ runner.temp }}/tested.json
+        if-no-files-found: error
+        retention-days: 14
+        overwrite: true

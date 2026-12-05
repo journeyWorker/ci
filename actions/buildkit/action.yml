@@ -1,0 +1,61 @@
+name: Shared BuildKit daemon
+description: >-
+  Picks one of the runner's shared BuildKit daemons by a stable key (the same key always lands on the same daemon, so
+  its layer cache is reused) and connects docker buildx to it. The runner provides the daemons: the endpoint list in
+  BUILDKIT_ENDPOINTS (space separated) and the client certificate directory in BUILDKIT_CLIENT_TLS_DIR (ca.crt,
+  tls.crt, tls.key). A runner without them fails the job.
+
+inputs:
+  key:
+    description: What picks the daemon. Defaults to the Dockerfile path.
+    required: false
+    default: ""
+  dockerfile:
+    description: The Dockerfile path, the default key.
+    required: false
+    default: Dockerfile
+
+outputs:
+  endpoint:
+    description: The daemon picked.
+    value: ${{ steps.pick.outputs.endpoint }}
+  tls-dir:
+    description: The client certificate directory.
+    value: ${{ steps.pick.outputs.tls-dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Pick the shared BuildKit daemon
+      id: pick
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+        DOCKERFILE: ${{ inputs.dockerfile }}
+      run: |
+        set -euo pipefail
+        read -r -a endpoints <<<"${BUILDKIT_ENDPOINTS:-}"
+        tls_dir=${BUILDKIT_CLIENT_TLS_DIR:-}
+        if [ "${#endpoints[@]}" -eq 0 ] || [ ! -s "$tls_dir/tls.crt" ]; then
+          echo "::error::No shared BuildKit daemon on this runner (BUILDKIT_ENDPOINTS='${BUILDKIT_ENDPOINTS:-}', BUILDKIT_CLIENT_TLS_DIR='$tls_dir'): the runner provides both, there is no local daemon to fall back to." >&2
+          exit 1
+        fi
+        key=${KEY:-$DOCKERFILE}
+        sum=$(printf %s "$key" | cksum | cut -d' ' -f1)
+        endpoint=${endpoints[$((sum % ${#endpoints[@]}))]}
+        echo "$key -> $endpoint"
+        {
+          echo "endpoint=$endpoint"
+          echo "tls-dir=$tls_dir"
+        } >> "$GITHUB_OUTPUT"
+
+    # Bootstrapping checks the connection: the job fails here when the daemon does not answer.
+    - name: Connect to the shared BuildKit daemon
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      with:
+        driver: remote
+        endpoint: ${{ steps.pick.outputs.endpoint }}
+        driver-opts: |
+          cacert=${{ steps.pick.outputs.tls-dir }}/ca.crt
+          cert=${{ steps.pick.outputs.tls-dir }}/tls.crt
+          key=${{ steps.pick.outputs.tls-dir }}/tls.key

@@ -1,0 +1,61 @@
+name: Set up Rust
+description: >-
+  Installs the toolchain pinned in rust-toolchain.toml with rustup (never a floating `stable`), installing rustup itself
+  first on a runner image without it, optionally adds one compilation target, logs `rustc --version`, and fails when
+  that version differs from the pinned channel.
+
+inputs:
+  working-directory:
+    description: Directory that holds rust-toolchain.toml.
+    required: false
+    default: .
+  target:
+    description: A compilation target to add to the pinned toolchain.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install rustup when the image has none
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! command -v rustup >/dev/null 2>&1 && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+        fi
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+    # With no toolchain argument, rustup installs the one rust-toolchain.toml names, with its profile and components.
+    - name: Install the pinned toolchain
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        export PATH="$HOME/.cargo/bin:$PATH"
+        rustup toolchain install
+
+    - name: Add the target
+      if: inputs.target != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        export PATH="$HOME/.cargo/bin:$PATH"
+        rustup target add "$TARGET"
+
+    - name: Check rustc is the pinned version
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        export PATH="$HOME/.cargo/bin:$PATH"
+        want=$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml)
+        rustc --version
+        got=$(rustc --version | cut -d' ' -f2)
+        if [ -z "$want" ] || [ "$got" != "$want" ]; then
+          echo "::error::rustc is '$got', rust-toolchain.toml pins '$want'" >&2
+          exit 1
+        fi

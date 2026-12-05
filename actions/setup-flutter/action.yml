@@ -1,0 +1,77 @@
+name: Set up Flutter
+description: >-
+  Reads the Flutter version from `[tools] flutter` in mise.toml, keeps the runner's Flutter when it is that version,
+  installs it with subosito/flutter-action otherwise, and fails when `flutter --version` differs. `cache: github`
+  uses the flutter-action cache (SDK and Pub packages); `cache: node` leaves caching to the runner.
+
+inputs:
+  cache:
+    description: "`node` (the runner's own SDK, Pub and Gradle caches) or `github` (GitHub Actions cache)."
+    required: true
+  working-directory:
+    description: Directory that holds mise.toml.
+    required: false
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned Flutter version
+      id: want
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CACHE: ${{ inputs.cache }}
+      run: |
+        set -euo pipefail
+        if [ "$CACHE" != node ] && [ "$CACHE" != github ]; then
+          echo "::error::cache must be 'node' or 'github', got '$CACHE'" >&2
+          exit 1
+        fi
+        want=$(sed -n 's/^flutter[[:space:]]*=[[:space:]]*"\([0-9][^"]*\)".*/\1/p' mise.toml | head -n 1)
+        want=${want%-stable}
+        if [ -z "$want" ]; then
+          echo "::error::mise.toml has no [tools] flutter = \"x.y.z\"" >&2
+          exit 1
+        fi
+        have=
+        if command -v flutter >/dev/null 2>&1; then
+          have=$(flutter --version 2>/dev/null | sed -n '1s/^Flutter \([^ ]*\).*/\1/p')
+        fi
+        echo "pinned Flutter $want, runner has '${have:-none}'"
+        {
+          echo "want=$want"
+          if [ "$have" = "$want" ]; then echo "present=true"; else echo "present=false"; fi
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Install Flutter
+      if: steps.want.outputs.present != 'true'
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      with:
+        channel: stable
+        flutter-version: ${{ steps.want.outputs.want }}
+        cache: ${{ inputs.cache == 'github' }}
+
+    # A runner that already has the pinned SDK skips the install, and with it the flutter-action cache: the Pub cache
+    # is then the one thing left to restore.
+    - name: Cache Pub packages
+      if: steps.want.outputs.present == 'true' && inputs.cache == 'github'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.pub-cache
+        key: pub-${{ runner.os }}-${{ runner.arch }}-${{ steps.want.outputs.want }}-${{ hashFiles('**/pubspec.lock') }}
+        restore-keys: |
+          pub-${{ runner.os }}-${{ runner.arch }}-${{ steps.want.outputs.want }}-
+
+    - name: Check Flutter is the pinned version
+      shell: bash
+      env:
+        WANT: ${{ steps.want.outputs.want }}
+      run: |
+        set -euo pipefail
+        flutter --version
+        got=$(flutter --version | sed -n '1s/^Flutter \([^ ]*\).*/\1/p')
+        if [ "$got" != "$WANT" ]; then
+          echo "::error::Flutter is '$got', mise.toml pins '$WANT'" >&2
+          exit 1
+        fi
