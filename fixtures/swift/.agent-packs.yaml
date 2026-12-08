@@ -1,5 +1,0 @@
-schema: agent-packs/1
-harnesses: []
-packs:
-  swift:
-    version: 0.1.0

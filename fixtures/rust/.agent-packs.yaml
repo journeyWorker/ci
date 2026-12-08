@@ -1,5 +1,0 @@
-schema: agent-packs/1
-harnesses: []
-packs:
-  rust:
-    version: 1.1.1

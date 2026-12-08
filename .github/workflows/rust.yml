@@ -30,8 +30,6 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  # The bun that runs the pack (`bunx @kantoregion/pack-rust`).
-  BUN_VERSION: 1.3.14
 
 jobs:
   rust:
@@ -117,31 +115,6 @@ jobs:
           args=()
           if [ -n "$FEATURES" ]; then args=(--features "$FEATURES"); fi
           cargo test --workspace --doc --locked "${args[@]}"
-
-      - name: Set up bun for the pack
-        if: steps.skip.outputs.tested != 'true'
-        uses: KantoRegion/ci/actions/setup-bun@a3210d97e67323a2f8a68452f24370c823084d37
-        with:
-          cache: ${{ inputs.cache }}
-          version: ${{ env.BUN_VERSION }}
-
-      # The pack version is the pin in .agent-packs.yaml next to the toolchain file (packs.rust.version).
-      - name: pack-rust check
-        if: steps.skip.outputs.tested != 'true'
-        run: |
-          set -euo pipefail
-          version=$(awk -v pack=rust '
-            /^packs:/ { inpacks = 1; next }
-            inpacks && /^[^ #]/ { inpacks = 0 }
-            inpacks && $0 ~ "^  " pack ":" { inpack = 1; next }
-            inpack && /^  [^ ]/ { inpack = 0 }
-            inpack && /^    version:/ { gsub(/["\047]/, "", $2); print $2; exit }
-          ' .agent-packs.yaml 2>/dev/null || true)
-          if [ -z "$version" ]; then
-            echo "::error file=.agent-packs.yaml::no packs.rust.version pin in .agent-packs.yaml (working-directory): pin the rust pack there (exact version)" >&2
-            exit 1
-          fi
-          bunx "@kantoregion/pack-rust@$version" check
 
       - name: Cache statistics
         if: ${{ always() && steps.skip.outputs.tested != 'true' }}

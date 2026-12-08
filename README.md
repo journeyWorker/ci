@@ -8,10 +8,10 @@
 
 | 경로 | 내용 |
 |---|---|
-| `.github/workflows/rust.yml` | 툴체인 확인, `cargo fmt`, `clippy`, `cargo deny`, `nextest`, doc test, `pack-rust check`, 캐시 통계 |
+| `.github/workflows/rust.yml` | 툴체인 확인, `cargo fmt`, `clippy`, `cargo deny`, `nextest`, doc test, 캐시 통계 |
 | `.github/workflows/ts.yml` | bun 버전 확인, `bun install --frozen-lockfile`, `bun run check` |
 | `.github/workflows/flutter.yml` | Flutter 버전 확인, `pub get --enforce-lockfile`, 코드 생성 차이 확인, `dart format`, `flutter analyze`, `flutter test` |
-| `.github/workflows/swift.yml` | Xcode 선택과 확인, `swift format lint`, `swift build`, `swift test`, `pack-swift check`, 선택적 `xcodebuild build` |
+| `.github/workflows/swift.yml` | Xcode 선택과 확인, `swift format lint`, `swift build`, `swift test`, 선택적 `xcodebuild build` |
 | `actions/setup-rust` | `rust-toolchain.toml`의 `channel` 설치와 `rustc --version` 일치 확인 |
 | `actions/rust-cache` | `cache: node`는 sccache, `cache: github`는 `Swatinem/rust-cache`. `stats: true`로 다시 부르면 `sccache --show-stats`를 남긴다 |
 | `actions/setup-bun` | `packageManager`의 bun 버전을 러너의 bun과 비교하고, 다르면 `oven-sh/setup-bun`으로 설치한다 |
@@ -58,12 +58,9 @@ workflow가 읽는 설정 파일은 모두 `working-directory`(Swift는 `package
 | 파일 | 쓰는 곳 |
 |---|---|
 | `rust-toolchain.toml` | `rust.yml`: 툴체인 `channel` |
-| `.agent-packs.yaml` | `rust.yml`, `swift.yml`: `packs.rust.version`, `packs.swift.version`으로 `bunx @kantoregion/pack-<스택>@<버전> check`를 돈다 |
 | `package.json`의 `packageManager` | `ts.yml`: bun 버전 |
 | `mise.toml`의 `[tools] flutter` | `flutter.yml`: Flutter 버전 |
 | `.xcode-version` | `swift.yml`: Xcode 버전 |
-
-`rust.yml`과 `swift.yml`이 팩을 돌리는 bun은 workflow의 `BUN_VERSION`으로 고정되어 있다.
 
 ### 러너가 제공하는 값
 
@@ -108,4 +105,4 @@ workflow가 읽는 설정 파일은 모두 `working-directory`(Swift는 `package
   
   `self-test.yml`의 `actions` job은 1단계의 변경을 이 checkout의 action으로 먼저 확인한다.
 - 호출하는 저장소는 이 저장소의 새 커밋 SHA로 올려야 변경을 받는다. Renovate가 그 PR을 만든다.
-- 팩(`pack-rust`, `pack-swift`)은 공개 npm 발행본을 받는다. 발행 전에는 `rust.yml`과 `swift.yml`의 팩 단계가 실패한다.
+- 팩 검사(`pack-rust`, `pack-swift`)는 공개 npm에 발행하지 않는다. 검사 코드가 이 저장소의 action으로 들어오면 `rust.yml`과 `swift.yml`이 그 action을 커밋 SHA로 부른다. 그 전까지 두 workflow에는 팩 단계가 없다.
