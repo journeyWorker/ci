@@ -1,0 +1,164 @@
+name: Self test
+
+# This repository's own CI, on GitHub-hosted runners only: it lints the workflows, scans for secrets, holds the rules of
+# the stack standard on itself (scripts/check-policy.sh) and calls each reusable workflow on a tiny fixture.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The release tarball, checked against its published sha256 (release v1.7.12, linux_amd64).
+      - name: Install actionlint
+        run: |
+          set -euo pipefail
+          version=1.7.12
+          sha256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz"
+          echo "$sha256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+
+      - name: actionlint
+        run: '"$RUNNER_TEMP/actionlint" -color'
+
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The release tarball, checked against its published sha256 (release v8.30.1, linux_x64).
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          version=8.30.1
+          sha256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz"
+          echo "$sha256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+
+      - name: gitleaks
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 .'
+
+  policy:
+    name: stack standard rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: scripts/check-policy.sh
+        run: scripts/check-policy.sh
+
+  # The composite actions of this checkout (the reusable workflows below call the pinned commit of them).
+  actions:
+    name: composite actions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: A runner without sccache is refused
+        id: no-sccache
+        uses: ./actions/rust-cache
+        with:
+          cache: node
+        continue-on-error: true
+
+      - name: A runner without shared BuildKit daemons is refused
+        id: no-buildkit
+        uses: ./actions/buildkit
+        continue-on-error: true
+
+      - name: Both stopped
+        env:
+          NO_SCCACHE: ${{ steps.no-sccache.outcome }}
+          NO_BUILDKIT: ${{ steps.no-buildkit.outcome }}
+        run: |
+          set -euo pipefail
+          [ "$NO_SCCACHE" = failure ] && [ "$NO_BUILDKIT" = failure ]
+
+      - name: Fake a node cache (an sccache that only reports)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fake-bin" "$RUNNER_TEMP/sccache"
+          printf '#!/bin/sh\necho "sccache $*"\n' > "$RUNNER_TEMP/fake-bin/sccache"
+          chmod +x "$RUNNER_TEMP/fake-bin/sccache"
+          echo "$RUNNER_TEMP/fake-bin" >> "$GITHUB_PATH"
+          echo "SCCACHE_DIR=$RUNNER_TEMP/sccache" >> "$GITHUB_ENV"
+
+      - name: rust-cache with a node cache
+        uses: ./actions/rust-cache
+        with:
+          cache: node
+
+      - name: The wrapper is on and the statistics print
+        uses: ./actions/rust-cache
+        with:
+          cache: node
+          stats: "true"
+
+      - name: RUSTC_WRAPPER is sccache
+        run: '[ "${RUSTC_WRAPPER:-}" = sccache ]'
+
+      - name: skip-tested-tree answers false for a pull request run
+        id: skip
+        uses: ./actions/skip-tested-tree
+        with:
+          scope: self-test
+
+      - name: The answer is false
+        env:
+          TESTED: ${{ steps.skip.outputs.tested }}
+        run: '[ "$TESTED" = false ]'
+
+  rust:
+    name: rust fixture
+    uses: ./.github/workflows/rust.yml
+    with:
+      runs-on: '["ubuntu-24.04"]'
+      cache: github
+      working-directory: fixtures/rust
+
+  ts:
+    name: ts fixture
+    uses: ./.github/workflows/ts.yml
+    with:
+      runs-on: '["ubuntu-24.04"]'
+      cache: github
+      working-directory: fixtures/ts
+
+  flutter:
+    name: flutter fixture
+    uses: ./.github/workflows/flutter.yml
+    with:
+      runs-on: '["ubuntu-24.04"]'
+      cache: github
+      working-directory: fixtures/flutter
+
+  swift:
+    name: swift fixture
+    uses: ./.github/workflows/swift.yml
+    with:
+      runs-on: '["macos-26"]'
+      cache: github
+      package-path: fixtures/swift

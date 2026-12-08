@@ -1,0 +1,57 @@
+name: Rust cache
+description: >-
+  `cache: node` turns on sccache from the runner's node cache and fails when the runner has none (a runner without
+  sccache is a runner bug). `cache: github` uses Swatinem/rust-cache. Call it again with `stats: true` at the end of
+  the job (`if: always()`) to print the sccache statistics.
+
+inputs:
+  cache:
+    description: "`node` (the runner's own sccache: SCCACHE_DIR set, sccache on PATH) or `github` (GitHub Actions cache)."
+    required: true
+  working-directory:
+    description: Cargo workspace directory.
+    required: false
+    default: .
+  stats:
+    description: "`true` only prints the sccache statistics (the closing call); anything else sets the cache up."
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Check the cache kind
+      if: inputs.stats != 'true' && inputs.cache != 'node' && inputs.cache != 'github'
+      shell: bash
+      env:
+        CACHE: ${{ inputs.cache }}
+      run: |
+        echo "::error::cache must be 'node' or 'github', got '$CACHE'" >&2
+        exit 1
+
+    - name: Turn on sccache from the node cache
+      if: inputs.stats != 'true' && inputs.cache == 'node'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -z "${SCCACHE_DIR:-}" ] || ! command -v sccache >/dev/null 2>&1; then
+          echo "::error::cache: node needs SCCACHE_DIR set and sccache on PATH; this runner has SCCACHE_DIR='${SCCACHE_DIR:-}' and sccache='$(command -v sccache || echo none)'. A runner of this kind without sccache is a runner bug: fix the runner image, or call with cache: github on a GitHub-hosted runner." >&2
+          exit 1
+        fi
+        echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+        sccache --version
+        # The server outlives jobs on a node: zero it so the closing statistics are this job's.
+        sccache --zero-stats
+
+    - name: Restore the GitHub Actions cache
+      if: inputs.stats != 'true' && inputs.cache == 'github'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: ${{ inputs.working-directory }}
+        # A pull request run restores and never saves: it cannot fill the repository's cache quota with a copy of main's.
+        save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+    - name: sccache statistics
+      if: inputs.stats == 'true' && env.RUSTC_WRAPPER == 'sccache'
+      shell: bash
+      run: sccache --show-stats

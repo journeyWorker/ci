@@ -1,0 +1,73 @@
+name: Set up Rust
+description: >-
+  Installs the toolchain pinned in rust-toolchain.toml with rustup (never a floating `stable`), installing rustup itself
+  first on a runner image without it, optionally adds one compilation target, logs `rustc --version`, and fails when
+  that version differs from the pinned channel.
+
+inputs:
+  working-directory:
+    description: Directory that holds rust-toolchain.toml.
+    required: false
+    default: .
+  target:
+    description: A compilation target to add to the pinned toolchain.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install rustup when the image has none
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! command -v rustup >/dev/null 2>&1 && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
+          # rustup-init 1.28.2, pinned by version and sha256 (static.rust-lang.org/rustup/archive/1.28.2/<target>/rustup-init.sha256)
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) target=x86_64-unknown-linux-gnu sum=20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c ;;
+            Linux-aarch64) target=aarch64-unknown-linux-gnu sum=e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c ;;
+            Darwin-arm64) target=aarch64-apple-darwin sum=20ef5516c31b1ac2290084199ba77dbbcaa1406c45c1d978ca68558ef5964ef5 ;;
+            Darwin-x86_64) target=x86_64-apple-darwin sum=9c331076f62b4d0edeae63d9d1c9442d5fe39b37b05025ec8d41c5ed35486496 ;;
+            *) echo "::error::no pinned rustup-init for $(uname -s)-$(uname -m)"; exit 1 ;;
+          esac
+          init="$RUNNER_TEMP/rustup-init"
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$init" "https://static.rust-lang.org/rustup/archive/1.28.2/$target/rustup-init"
+          if command -v sha256sum >/dev/null 2>&1; then echo "$sum  $init" | sha256sum -c -; else echo "$sum  $init" | shasum -a 256 -c -; fi
+          chmod +x "$init"
+          "$init" -y --profile minimal --default-toolchain none
+        fi
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+    # With no toolchain argument, rustup installs the one rust-toolchain.toml names, with its profile and components.
+    - name: Install the pinned toolchain
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        export PATH="$HOME/.cargo/bin:$PATH"
+        rustup toolchain install
+
+    - name: Add the target
+      if: inputs.target != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        export PATH="$HOME/.cargo/bin:$PATH"
+        rustup target add "$TARGET"
+
+    - name: Check rustc is the pinned version
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        export PATH="$HOME/.cargo/bin:$PATH"
+        want=$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml)
+        rustc --version
+        got=$(rustc --version | cut -d' ' -f2)
+        if [ -z "$want" ] || [ "$got" != "$want" ]; then
+          echo "::error::rustc is '$got', rust-toolchain.toml pins '$want'" >&2
+          exit 1
+        fi

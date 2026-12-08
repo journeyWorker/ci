@@ -1,0 +1,126 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shared Renovate preset of the stack standard (references/dependencies.md). Use: { \"extends\": [\"github>journeyWorker/ci//renovate/default\"] }",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Asia/Seoul",
+  "labels": [
+    "dependencies"
+  ],
+  "rangeStrategy": "update-lockfile",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 9am on monday"
+    ],
+    "automerge": true
+  },
+  "packageRules": [
+    {
+      "description": "minor, patch, pin and digest updates of stable (>=1.0) versions merge by themselves once CI passes; 0.x minors can break (SemVer item 4) and wait for a person, as do majors",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "automerge": true,
+      "matchCurrentVersion": "!/^0/"
+    },
+    {
+      "description": "0.x patch, pin and digest updates also merge by themselves; a 0.x minor waits for a person",
+      "matchCurrentVersion": "/^0/",
+      "matchUpdateTypes": [
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "major updates are never merged by Renovate",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Effect",
+      "matchPackageNames": [
+        "effect",
+        "@effect/**"
+      ],
+      "groupName": "effect"
+    },
+    {
+      "description": "TypeScript toolchain",
+      "matchPackageNames": [
+        "typescript",
+        "@effect/tsgo",
+        "vite-plus"
+      ],
+      "groupName": "typescript toolchain"
+    },
+    {
+      "description": "packs of the stack standard",
+      "matchPackageNames": [
+        "@kantoregion/pack-*"
+      ],
+      "groupName": "kantoregion packs"
+    },
+    {
+      "description": "every GitHub Action in one group",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github actions"
+    },
+    {
+      "description": "calls of the journeyWorker/ci workflows and actions follow its release tags: the call pins the tag's commit SHA with a `# vX.Y.Z` comment; untagged main commits never propagate",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "journeyWorker/ci"
+      ],
+      "pinDigests": true
+    },
+    {
+      "description": "new releases of the shared CI and the packs wait a day; early repositories set minimumReleaseAge to null in their own renovate.json and take them first",
+      "matchPackageNames": [
+        "journeyWorker/ci",
+        "@kantoregion/pack-*"
+      ],
+      "minimumReleaseAge": "1 day"
+    },
+    {
+      "description": "Rust toolchain: the packages",
+      "matchPackageNames": [
+        "rust",
+        "rust-lang/rust",
+        "rustc",
+        "cargo"
+      ],
+      "groupName": "rust toolchain"
+    },
+    {
+      "description": "Rust toolchain: the pin file",
+      "matchFileNames": [
+        "rust-toolchain.toml"
+      ],
+      "groupName": "rust toolchain"
+    },
+    {
+      "description": "Flutter and Dart",
+      "matchPackageNames": [
+        "flutter",
+        "dart",
+        "flutter/flutter",
+        "dart-lang/sdk"
+      ],
+      "groupName": "flutter and dart"
+    }
+  ]
+}
