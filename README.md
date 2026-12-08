@@ -52,8 +52,11 @@ jobs:
 | `ts.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`) |
 | `flutter.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`), `codegen`(true/false, 기본 false) |
 | `swift.yml` | `runs-on`, `cache`, `package-path`(기본 `.`), `xcodebuild-scheme`(기본 비어 있음. 값이 있으면 XcodeGen으로 생성한 뒤 `xcodebuild build`), `xcodebuild-destination`(기본 `generic/platform=iOS Simulator`) |
+| 네 workflow 모두 | `sparse-checkout`(기본 비어 있음. 줄바꿈으로 구분한 gitignore 방식 패턴, 예: `/*`와 `!/vendors/`. 생략하면 저장소 전체를 받는다) |
 
 workflow가 읽는 설정 파일은 모두 `working-directory`(Swift는 `package-path`) 안에 있다.
+
+`sparse-checkout`은 모든 `actions/checkout`에 `sparse-checkout-cone-mode: false`와 함께 넘어가고, 값이 있으면 `filter: blob:none`으로 부분 clone한다. 패턴은 `working-directory`(Swift는 `package-path`)와 검사가 읽는 파일(`mise.toml`, `rust-toolchain.toml`, 락 파일, 루트 설정 파일)을 남겨야 한다. `skip-tested-tree`는 파일이 아니라 커밋의 트리 객체(`git rev-parse HEAD^{tree}`)를 해시하므로 sparse 여부와 상관없이 저장소 전체 트리 기준으로 동작한다. 제외한 디렉터리만 바뀐 커밋도 새 트리로 보아 검사를 다시 돌린다(건너뛰기를 놓칠 뿐 잘못 건너뛰지는 않는다).
 
 | 파일 | 쓰는 곳 |
 |---|---|

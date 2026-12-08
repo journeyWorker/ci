@@ -147,6 +147,16 @@ jobs:
       cache: github
       working-directory: fixtures/ts
 
+  # A sparse checkout that keeps only the fixture: the checks must still pass without the other fixtures.
+  ts-sparse:
+    name: ts fixture, sparse checkout
+    uses: ./.github/workflows/ts.yml
+    with:
+      runs-on: '["ubuntu-24.04"]'
+      cache: github
+      working-directory: fixtures/ts
+      sparse-checkout: /fixtures/ts/
+
   flutter:
     name: flutter fixture
     uses: ./.github/workflows/flutter.yml

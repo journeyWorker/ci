@@ -22,6 +22,13 @@ on:
         required: false
         type: string
         default: ""
+      sparse-checkout:
+        description: >-
+          Newline-separated gitignore-style patterns (non-cone mode) for the checkout, e.g. `/*` and `!/vendors/`. Must keep the
+          working directory and the files the checks read. Empty checks out the whole repository.
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -41,6 +48,10 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ${{ inputs.sparse-checkout }}
+          sparse-checkout-cone-mode: false
+          filter: ${{ inputs.sparse-checkout != '' && 'blob:none' || '' }}
 
       - name: Skip a tree a pull request already tested
         id: skip
