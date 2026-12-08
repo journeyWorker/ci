@@ -1,4 +1,4 @@
-# KantoRegion/ci
+# journeyWorker/ci
 
 스택 표준(STD-CI)의 검사 CI다. Rust, TypeScript, Flutter, Swift 저장소가 같은 단계를 각자 다시 쓰지 않도록 재사용 workflow와 composite action, Renovate preset을 한곳에 둔다.
 
@@ -29,7 +29,7 @@
 ```yaml
 jobs:
   rust:
-    uses: KantoRegion/ci/.github/workflows/rust.yml@<커밋 SHA>   # 태그나 브랜치 금지(STD-CI-1)
+    uses: journeyWorker/ci/.github/workflows/rust.yml@<커밋 SHA>   # 태그나 브랜치 금지(STD-CI-1)
     with:
       runs-on: '["<러너 라벨>"]'   # JSON 배열 문자열. 기본값이 없다(STD-CI-2)
       cache: node                  # node: 러너의 노드 캐시 / github: GitHub Actions 캐시
@@ -37,7 +37,7 @@ jobs:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}   # 필요한 비밀만 이름으로. `secrets: inherit` 금지
 ```
 
-- **SHA 고정**: `@<커밋 SHA>`는 40자 전체 커밋 SHA다. Renovate preset(`renovate/default.json`)이 `KantoRegion/ci` 호출을 digest로 추적해 SHA를 올린다.
+- **SHA 고정**: `@<커밋 SHA>`는 40자 전체 커밋 SHA다. Renovate preset(`renovate/default.json`)이 `journeyWorker/ci` 호출을 digest로 추적해 SHA를 올린다.
 - **러너 라벨**: `runs-on`은 호출하는 저장소가 JSON 배열 문자열로 넘긴다. 예: GitHub-hosted는 `'["ubuntu-24.04"]'`, `'["macos-26"]'`. 이 저장소에는 라벨 기본값이 없다.
 - **`cache`**: 필수이고 `node` 또는 `github`만 받는다. 다른 값은 job이 실패한다.
 - **비밀**: workflow가 받는 비밀은 이름이 정해져 있다. 지금은 `ts.yml`의 `NPM_TOKEN`(비공개 npm scope용, 선택)뿐이다. 호출하는 쪽이 이름으로 넘긴다.
@@ -75,7 +75,7 @@ workflow가 읽는 설정 파일은 모두 `working-directory`(Swift는 `package
 `buildkit`은 `key`(기본: `dockerfile` 입력, 기본값 `Dockerfile`)를 해시해 엔드포인트를 고른다. 같은 키는 항상 같은 데몬에 붙으므로 레이어 캐시를 다시 쓴다.
 
 ```yaml
-- uses: KantoRegion/ci/actions/buildkit@<커밋 SHA>
+- uses: journeyWorker/ci/actions/buildkit@<커밋 SHA>
   with:
     key: <이미지 이름>   # 생략하면 Dockerfile 경로
 ```
@@ -101,7 +101,7 @@ workflow가 읽는 설정 파일은 모두 `working-directory`(Swift는 `package
 - 자체 검사(`.github/workflows/self-test.yml`)는 GitHub-hosted 러너에서 돈다. actionlint, gitleaks(릴리스 바이너리), `scripts/check-policy.sh`, 각 composite action의 동작, 그리고 `fixtures/`의 최소 프로젝트에 각 재사용 workflow를 `cache: github`로 부르는 호출을 확인한다. 모두 통과해야 머지한다.
 - 재사용 workflow는 같은 저장소의 composite action을 커밋 SHA로 부른다. action 파일은 자기 커밋의 SHA를 알 수 없으므로 두 단계로 바꾼다.
   1. `actions/` 아래를 바꾸는 PR을 머지한다.
-  2. 머지된 커밋 SHA로 `.github/workflows/*.yml`의 `KantoRegion/ci/actions/...@<SHA>`를 올리는 PR을 낸다.
+  2. 머지된 커밋 SHA로 `.github/workflows/*.yml`의 `journeyWorker/ci/actions/...@<SHA>`를 올리는 PR을 낸다.
   
   `self-test.yml`의 `actions` job은 1단계의 변경을 이 checkout의 action으로 먼저 확인한다.
 - 호출하는 저장소는 이 저장소의 새 커밋 SHA로 올려야 변경을 받는다. Renovate가 그 PR을 만든다.

@@ -21,7 +21,7 @@ for f in "${workflows[@]}" "${actions[@]}"; do
     esac
     if ! [[ "$ref" =~ @[0-9a-f]{40}([[:space:]]|$) ]]; then
       bad "$f" "action not pinned to a full commit SHA: $line"
-    elif [[ "$ref" != KantoRegion/ci/* ]] && ! [[ "$ref" =~ \#[[:space:]]v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+    elif [[ "$ref" != journeyWorker/ci/* ]] && ! [[ "$ref" =~ \#[[:space:]]v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
       bad "$f" "pinned action has no '# vX.Y.Z' comment: $line"
     fi
   done < <(grep -E '^[[:space:]-]*uses:' "$f" || true)

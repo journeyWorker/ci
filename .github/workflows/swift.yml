@@ -54,7 +54,7 @@ jobs:
 
       - name: Skip a tree a pull request already tested
         id: skip
-        uses: KantoRegion/ci/actions/skip-tested-tree@a3210d97e67323a2f8a68452f24370c823084d37
+        uses: journeyWorker/ci/actions/skip-tested-tree@a3210d97e67323a2f8a68452f24370c823084d37
         with:
           scope: swift-${{ inputs.package-path }}
 
@@ -124,7 +124,7 @@ jobs:
 
       - name: Record the tested tree
         if: steps.skip.outputs.tested != 'true'
-        uses: KantoRegion/ci/actions/skip-tested-tree@a3210d97e67323a2f8a68452f24370c823084d37
+        uses: journeyWorker/ci/actions/skip-tested-tree@a3210d97e67323a2f8a68452f24370c823084d37
         with:
           mode: record
           scope: swift-${{ inputs.package-path }}

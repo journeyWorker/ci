@@ -1,6 +1,6 @@
 [package]
 name = "tiny"
-description = "Fixture of KantoRegion/ci: the smallest crate the Rust workflow runs on."
+description = "Fixture of journeyWorker/ci: the smallest crate the Rust workflow runs on."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

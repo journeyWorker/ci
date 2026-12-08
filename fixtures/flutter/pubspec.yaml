@@ -1,5 +1,5 @@
 name: ci_fixture_flutter
-description: Fixture of KantoRegion/ci, the smallest package the Flutter workflow runs on.
+description: Fixture of journeyWorker/ci, the smallest package the Flutter workflow runs on.
 publish_to: none
 version: 0.0.0
 
