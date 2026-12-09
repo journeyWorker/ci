@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `ignorePaths` in `renovate/default.json`: the `config:recommended` defaults (`**/node_modules/**`,
+  `**/bower_components/**`, `**/vendor/**`, `**/examples/**`, `**/__tests__/**`, `**/test/**`, `**/tests/**`,
+  `**/__fixtures__/**`) plus `**/vendors/**`, so Renovate does not scan a `vendors/` tree. A repository that sets its
+  own `ignorePaths` replaces this list instead of extending it, so it must repeat these entries.
+
 ## v1.1.0
 
 ### Added
