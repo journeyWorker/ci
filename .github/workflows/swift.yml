@@ -48,11 +48,14 @@ jobs:
       run:
         working-directory: ${{ inputs.package-path }}
     steps:
+      - name: Forget the sparse patterns a reused workspace kept
+        working-directory: ${{ github.workspace }}
+        run: rm -f .git/info/sparse-checkout
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: ${{ inputs.sparse-checkout }}
           sparse-checkout-cone-mode: false
-          filter: ${{ inputs.sparse-checkout != '' && 'blob:none' || '' }}
 
       - name: Check the cache kind
         env:

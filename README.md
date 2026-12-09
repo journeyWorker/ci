@@ -56,14 +56,18 @@ jobs:
 
 workflow가 읽는 설정 파일은 모두 `working-directory`(Swift는 `package-path`) 안에 있다.
 
-`sparse-checkout`은 모든 `actions/checkout`에 `sparse-checkout-cone-mode: false`와 함께 넘어가고, 값이 있으면 `filter: blob:none`으로 부분 clone한다. 패턴은 `working-directory`(Swift는 `package-path`)와 검사가 읽는 파일(`mise.toml`, `rust-toolchain.toml`, 락 파일, 루트 설정 파일)을 남겨야 한다. `skip-tested-tree`는 파일이 아니라 커밋의 트리 객체(`git rev-parse HEAD^{tree}`)를 해시하므로 sparse 여부와 상관없이 저장소 전체 트리 기준으로 동작한다. 제외한 디렉터리만 바뀐 커밋도 새 트리로 보아 검사를 다시 돌린다(건너뛰기를 놓칠 뿐 잘못 건너뛰지는 않는다).
-
 | 파일 | 쓰는 곳 |
 |---|---|
 | `rust-toolchain.toml` | `rust.yml`: 툴체인 `channel` |
 | `package.json`의 `packageManager` | `ts.yml`: bun 버전 |
 | `mise.toml`의 `[tools] flutter` | `flutter.yml`: Flutter 버전 |
 | `.xcode-version` | `swift.yml`: Xcode 버전 |
+
+`sparse-checkout`은 모든 `actions/checkout`에 `sparse-checkout-cone-mode: false`와 함께 넘어간다. 값이 있으면 `actions/checkout`이 `blob:none`으로 부분 clone한다. 위 설정 파일이 모두 `working-directory`(Swift는 `package-path`) 안에 있으므로, 패턴은 그 디렉터리를 남기면 된다. 검사가 그 밖의 파일을 읽게 했다면 그 파일도 남긴다.
+
+checkout 앞 단계가 이전 실행이 남긴 `.git/info/sparse-checkout`을 지운다. 작업 공간을 재사용하는 러너에서도 이번 실행의 패턴만 쓰인다.
+
+`skip-tested-tree`는 파일이 아니라 커밋의 트리 객체(`git rev-parse HEAD^{tree}`)를 해시한다. 그래서 sparse 여부와 상관없이 저장소 전체 트리 기준으로 동작한다. 제외한 디렉터리만 바뀐 커밋도 새 트리로 보아 검사를 다시 돌린다. 건너뛰기를 놓칠 뿐 잘못 건너뛰지는 않는다.
 
 ### 러너가 제공하는 값
 

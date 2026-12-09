@@ -147,15 +147,16 @@ jobs:
       cache: github
       working-directory: fixtures/ts
 
-  # A sparse checkout that keeps only the fixture: the checks must still pass without the other fixtures.
+  # A sparse checkout that keeps only its own fixture. The fixture's test fails when the other fixtures are present,
+  # so the job fails if the input is not applied. Its own working directory also gives it its own skip marker.
   ts-sparse:
     name: ts fixture, sparse checkout
     uses: ./.github/workflows/ts.yml
     with:
       runs-on: '["ubuntu-24.04"]'
       cache: github
-      working-directory: fixtures/ts
-      sparse-checkout: /fixtures/ts/
+      working-directory: fixtures/ts-sparse
+      sparse-checkout: /fixtures/ts-sparse/
 
   flutter:
     name: flutter fixture
