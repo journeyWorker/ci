@@ -158,6 +158,22 @@ jobs:
       working-directory: fixtures/ts-sparse
       sparse-checkout: /fixtures/ts-sparse/
 
+  # mise, fetch-depth, after-check and failure-artifact. The after-check commands fail when mise did not install `just`
+  # from the fixture's mise.toml or when the checkout is still shallow. failure-artifact is passed but never triggered.
+  ts-inputs:
+    name: ts fixture, inputs
+    uses: ./.github/workflows/ts.yml
+    with:
+      runs-on: '["ubuntu-24.04"]'
+      cache: github
+      working-directory: fixtures/ts-inputs
+      mise: true
+      fetch-depth: 0
+      after-check: |
+        just --version
+        test "$(git rev-list --count HEAD)" -gt 1
+      failure-artifact: fixtures/ts-inputs/failure/**
+
   flutter:
     name: flutter fixture
     uses: ./.github/workflows/flutter.yml

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `ts.yml` inputs, all optional; the defaults keep the current behavior:
+  - `mise` (boolean, default false). With true, `jdx/mise-action` (pinned to v5.6.0) installs everything in the
+    `mise.toml` of `working-directory` after checkout and before bun is set up.
+  - `fetch-depth` (number, default 1), passed to `actions/checkout`. 0 fetches the full history.
+  - `after-check` (string, default empty). Newline-separated commands run after `bun run check` in one step
+    (`bash -euo pipefail`). Skipped when the tree was already tested and when empty.
+  - `failure-artifact` (string, default empty). A path glob uploaded with `actions/upload-artifact` (v7.0.2) as
+    `ts-failure-<run attempt>` for 7 days when the job fails; no matching file is not an error.
+- Fixture `fixtures/ts-inputs` and the self-test job `ts fixture, inputs` for `mise`, `fetch-depth` and `after-check`.
+  `failure-artifact` is passed there but its upload is not self-tested.
+
 ## v1.1.1 - 2026-12-10
 
 ### Added
