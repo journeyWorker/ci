@@ -25,6 +25,28 @@ on:
         required: false
         type: string
         default: ""
+      mise:
+        description: Install everything in the mise.toml of the working directory (jdx/mise-action) before bun is set up.
+        required: false
+        type: boolean
+        default: false
+      fetch-depth:
+        description: Commits the checkout fetches. 0 fetches the full history.
+        required: false
+        type: number
+        default: 1
+      after-check:
+        description: >-
+          Newline-separated commands run in the working directory after `bun run check`, in one step (`bash -euo pipefail`).
+          Skipped when the tree was already tested. Empty runs nothing.
+        required: false
+        type: string
+        default: ""
+      failure-artifact:
+        description: A path glob. When the job fails, the matching files are uploaded as the artifact `ts-failure-<run attempt>` (7 days). Empty uploads nothing.
+        required: false
+        type: string
+        default: ""
     secrets:
       NPM_TOKEN:
         description: Token for the private npm scope, read by the repository's bunfig.toml as ${NPM_TOKEN}. Leave out for public packages only.
@@ -51,12 +73,19 @@ jobs:
         with:
           sparse-checkout: ${{ inputs.sparse-checkout }}
           sparse-checkout-cone-mode: false
+          fetch-depth: ${{ inputs.fetch-depth }}
 
       - name: Skip a tree a pull request already tested
         id: skip
         uses: journeyWorker/ci/actions/skip-tested-tree@ce441837d71e579d25048c5be9eb6755968cac08
         with:
           scope: ts-${{ inputs.working-directory }}
+
+      - name: Set up mise
+        if: inputs.mise && steps.skip.outputs.tested != 'true'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          working_directory: ${{ inputs.working-directory }}
 
       - name: Set up bun
         if: steps.skip.outputs.tested != 'true'
@@ -75,9 +104,23 @@ jobs:
         if: steps.skip.outputs.tested != 'true'
         run: bun run check
 
+      - name: After check
+        if: steps.skip.outputs.tested != 'true' && inputs.after-check != ''
+        shell: bash -euo pipefail {0}
+        run: ${{ inputs.after-check }}
+
       - name: Record the tested tree
         if: steps.skip.outputs.tested != 'true'
         uses: journeyWorker/ci/actions/skip-tested-tree@ce441837d71e579d25048c5be9eb6755968cac08
         with:
           mode: record
           scope: ts-${{ inputs.working-directory }}
+
+      - name: Upload the failure artifact
+        if: failure() && inputs.failure-artifact != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ts-failure-${{ github.run_attempt }}
+          path: ${{ inputs.failure-artifact }}
+          retention-days: 7
+          if-no-files-found: ignore
