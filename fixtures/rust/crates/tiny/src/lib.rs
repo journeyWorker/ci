@@ -20,6 +20,9 @@ mod tests {
     #[test]
     fn mise_tool_on_path() {
         let status = std::process::Command::new("just").arg("--version").status();
-        assert!(status.is_ok_and(|s| s.success()), "`just` from mise.toml is not on PATH");
+        assert!(
+            status.is_ok_and(|s| s.success()),
+            "`just` from mise.toml is not on PATH"
+        );
     }
 }
