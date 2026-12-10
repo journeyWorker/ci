@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.2 - 2026-12-10
+
+### Fixed
+
+- The reusable workflows call their own actions as `monotide-haus/ci/actions/…` (same pinned SHA). The repository moved
+  from `journeyWorker/ci` to `monotide-haus/ci`, and GitHub does not follow the move for `uses:`: every caller failed with
+  "Repository not found: journeyWorker/ci". The policy script, the Renovate preset, the README and the fixtures name the
+  new owner too. Callers pin the v1.2.2 SHA.
+
 ## v1.2.1 - 2026-12-10
 
 ### Fixed
