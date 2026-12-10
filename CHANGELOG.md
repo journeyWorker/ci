@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.0 - 2026-12-11
+
+### Added
+
+- `rust.yml` input `mise` (boolean, default false). With true, `jdx/mise-action` (pinned to v5.6.0, cache as in `ts.yml`)
+  installs everything in the `mise.toml` of `working-directory` after checkout and before Rust is set up, so a caller
+  whose tests need system tools (canon's DuckDB CLI) runs them in the shared nextest step instead of a second test job
+  (#8).
+- The `rust fixture` self-test sets `mise: true`; `fixtures/rust/mise.toml` installs `just`, and a fixture test runs it.
+
 ## v1.2.2 - 2026-12-10
 
 ### Fixed

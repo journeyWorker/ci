@@ -15,4 +15,14 @@ mod tests {
     fn adds() {
         assert_eq!(add(2, 2), 4);
     }
+
+    // The self-test calls rust.yml with `mise: true`; fails if mise.toml's tools are not on PATH.
+    #[test]
+    fn mise_tool_on_path() {
+        let status = std::process::Command::new("just").arg("--version").status();
+        assert!(
+            status.is_ok_and(|s| s.success()),
+            "`just` from mise.toml is not on PATH"
+        );
+    }
 }
