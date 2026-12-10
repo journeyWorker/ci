@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.1 - 2026-12-10
+
+### Fixed
+
+- `ts.yml`: the `jdx/mise-action` step gets `cache: ${{ inputs.cache == 'github' }}`. mise-action caches by default, so
+  a self-hosted runner with `cache: node` used the GitHub Actions cache; now only `cache: github` does.
+
 ## v1.2.0 - 2026-12-10
 
 ### Added
