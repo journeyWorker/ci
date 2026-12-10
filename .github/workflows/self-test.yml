@@ -138,6 +138,7 @@ jobs:
       runs-on: '["ubuntu-24.04"]'
       cache: github
       working-directory: fixtures/rust
+      mise: true
 
   ts:
     name: ts fixture

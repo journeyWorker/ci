@@ -29,6 +29,13 @@ on:
         required: false
         type: string
         default: ""
+      mise:
+        description: >-
+          Install everything in the mise.toml of the working directory (jdx/mise-action) before Rust is set up, for tests
+          that need system tools (a database CLI and the like).
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,6 +68,13 @@ jobs:
         uses: monotide-haus/ci/actions/skip-tested-tree@ce441837d71e579d25048c5be9eb6755968cac08
         with:
           scope: rust-${{ inputs.working-directory }}
+
+      - name: Install the mise tools
+        if: inputs.mise && steps.skip.outputs.tested != 'true'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          working_directory: ${{ inputs.working-directory }}
+          cache: ${{ inputs.cache == 'github' }}
 
       - name: Set up Rust
         if: steps.skip.outputs.tested != 'true'
