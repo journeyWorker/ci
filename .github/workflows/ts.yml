@@ -43,7 +43,7 @@ on:
         type: string
         default: ""
       failure-artifact:
-        description: A path glob. When the job fails, the matching files are uploaded as the artifact `ts-failure-<run attempt>` (7 days). Empty uploads nothing.
+        description: A path glob, resolved from the repository root (not the working directory). When the job fails, the matching files are uploaded as the artifact `ts-failure-<working directory>-<run attempt>` (7 days; `/` and `.` in the directory become `-`). Empty uploads nothing.
         required: false
         type: string
         default: ""
@@ -106,8 +106,9 @@ jobs:
 
       - name: After check
         if: steps.skip.outputs.tested != 'true' && inputs.after-check != ''
-        shell: bash -euo pipefail {0}
-        run: ${{ inputs.after-check }}
+        env:
+          AFTER_CHECK: ${{ inputs.after-check }}
+        run: bash -euo pipefail -c "$AFTER_CHECK"
 
       - name: Record the tested tree
         if: steps.skip.outputs.tested != 'true'
@@ -116,11 +117,19 @@ jobs:
           mode: record
           scope: ts-${{ inputs.working-directory }}
 
+      - name: Name the failure artifact
+        id: artifact
+        if: failure() && inputs.failure-artifact != ''
+        working-directory: ${{ github.workspace }}
+        env:
+          WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        run: echo "name=ts-failure-$(echo "$WORKING_DIRECTORY" | tr '/.' '--')-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+
       - name: Upload the failure artifact
         if: failure() && inputs.failure-artifact != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ts-failure-${{ github.run_attempt }}
+          name: ${{ steps.artifact.outputs.name }}
           path: ${{ inputs.failure-artifact }}
           retention-days: 7
           if-no-files-found: ignore
