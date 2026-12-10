@@ -77,7 +77,7 @@ jobs:
 
       - name: Skip a tree a pull request already tested
         id: skip
-        uses: journeyWorker/ci/actions/skip-tested-tree@ce441837d71e579d25048c5be9eb6755968cac08
+        uses: monotide-haus/ci/actions/skip-tested-tree@ce441837d71e579d25048c5be9eb6755968cac08
         with:
           scope: ts-${{ inputs.working-directory }}
 
@@ -90,7 +90,7 @@ jobs:
 
       - name: Set up bun
         if: steps.skip.outputs.tested != 'true'
-        uses: journeyWorker/ci/actions/setup-bun@ce441837d71e579d25048c5be9eb6755968cac08
+        uses: monotide-haus/ci/actions/setup-bun@ce441837d71e579d25048c5be9eb6755968cac08
         with:
           cache: ${{ inputs.cache }}
           working-directory: ${{ inputs.working-directory }}
@@ -113,7 +113,7 @@ jobs:
 
       - name: Record the tested tree
         if: steps.skip.outputs.tested != 'true'
-        uses: journeyWorker/ci/actions/skip-tested-tree@ce441837d71e579d25048c5be9eb6755968cac08
+        uses: monotide-haus/ci/actions/skip-tested-tree@ce441837d71e579d25048c5be9eb6755968cac08
         with:
           mode: record
           scope: ts-${{ inputs.working-directory }}
