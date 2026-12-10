@@ -49,7 +49,7 @@ jobs:
 | workflow | 입력 |
 |---|---|
 | `rust.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`), `features`(clippy, nextest, doc test에 더할 feature 목록) |
-| `ts.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`), `mise`(true/false, 기본 false. true면 checkout 뒤 bun 설정 앞에서 `jdx/mise-action`이 `working-directory`의 `mise.toml`에 적힌 도구를 모두 설치), `fetch-depth`(숫자, 기본 1. `actions/checkout`에 넘긴다. 0은 전체 history), `after-check`(기본 비어 있음. 줄바꿈으로 구분한 명령을 `bun run check` 뒤 한 단계에서 `bash -euo pipefail`로 실행. 이미 검사한 트리면 건너뛴다), `failure-artifact`(기본 비어 있음. 경로 glob. 값이 있고 job이 실패하면 저장소 루트 기준으로 찾아 `ts-failure-<실행 시도 번호>` artifact로 7일 보관하며, 일치하는 파일이 없어도 오류로 치지 않는다) |
+| `ts.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`), `mise`(true/false, 기본 false. true면 checkout 뒤 bun 설정 앞에서 `jdx/mise-action`이 `working-directory`의 `mise.toml`에 적힌 도구를 모두 설치), `fetch-depth`(숫자, 기본 1. `actions/checkout`에 넘긴다. 0은 전체 history), `after-check`(기본 비어 있음. 줄바꿈으로 구분한 명령을 `bun run check` 뒤 한 단계에서 `bash -euo pipefail`로 실행. 이미 검사한 트리면 건너뛴다), `failure-artifact`(기본 비어 있음. 경로 glob. 값이 있고 job이 실패하면 저장소 루트 기준으로 찾아 `ts-failure-<working-directory>-<실행 시도 번호>` artifact(`/`와 `.`은 `-`로 바뀐다)로 7일 보관하며, 일치하는 파일이 없어도 오류로 치지 않는다) |
 | `flutter.yml` | `runs-on`, `cache`, `working-directory`(기본 `.`), `codegen`(true/false, 기본 false) |
 | `swift.yml` | `runs-on`, `cache`, `package-path`(기본 `.`), `xcodebuild-scheme`(기본 비어 있음. 값이 있으면 XcodeGen으로 생성한 뒤 `xcodebuild build`), `xcodebuild-destination`(기본 `generic/platform=iOS Simulator`) |
 | 네 workflow 모두 | `sparse-checkout`(기본 비어 있음. 줄바꿈으로 구분한 gitignore 방식 패턴, 예: `/*`와 `!/vendors/`. 생략하면 저장소 전체를 받는다) |
